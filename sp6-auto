@@ -1,0 +1,20 @@
+#!/bin/sh
+# sp6-auto [on|off|status]
+case "${1:-status}" in
+    on|off) cmd=auto-$1 ;;
+    status) cmd=status ;;
+    *) echo "usage: sp6-auto [on|off|status]" >&2; exit 2 ;;
+esac
+exec /usr/bin/python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(10)
+try:
+    s.connect("/run/sp6-charge/control")
+    s.sendall(sys.argv[1].encode())
+    answer = s.makefile().read().strip()
+except OSError as e:
+    sys.exit(f"sp6-charge daemon not reachable: {e}")
+print(answer)
+sys.exit(answer.startswith("error") or not answer)
+' "$cmd"

@@ -1,0 +1,16 @@
+[Unit]
+Description=Surface Pro 6 battery charge control
+After=systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/local/sbin/sp6_charge.py 75 80
+# Members of this group may control the daemon without sudo (set by install.sh)
+Group=@GROUP@
+RuntimeDirectory=sp6-charge
+RuntimeDirectoryMode=0750
+StateDirectory=sp6-charge
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
