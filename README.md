@@ -88,21 +88,6 @@ sudo rm -r /var/lib/sp6-charge
 sudo systemctl daemon-reload
 ```
 
-## Other files
-
-These are independent of the daemon.
-
-- `uefi_limit.py`: reads or sets the UEFI variable `BatteryLimitEnable`
-  (`./uefi_limit.py status`, `sudo ./uefi_limit.py on|off`). Takes effect
-  after a reboot. Writing UEFI variables carries some risk, and writing has
-  only been tested against a copy.
-- `aviso-carga.sh`: desktop notification to unplug at a given level, by
-  luqqas96 ([linux-surface#1580](https://github.com/linux-surface/linux-surface/issues/1580)).
-- `surface_go_charge.c`: kernel module for the **Surface Go (1824)** by jgosson
-  (same issue, GPL-2.0). It does not apply to the Pro 6; do not load it there.
-
 ## License
 
-MIT, see `LICENSE`. This does not cover the two files from other authors:
-`surface_go_charge.c` is GPL-2.0 (jgosson), and `aviso-carga.sh` was posted by
-luqqas96 without a stated license.
+MIT, see `LICENSE`.
