@@ -15,6 +15,21 @@ automatic mode approximates it by switching between the two.
 No custom kernel or module is needed: it uses `surface_aggregator_cdev`, which
 is part of the mainline kernel. Other Surface models are untested.
 
+## Other models
+
+Checked by reading the UEFI firmware only, **not tested on a device**:
+
+| Model | Status |
+|---|---|
+| Surface Pro 7 | same request as the Pro 6 according to its firmware, untested |
+| Surface Pro 7+ | different format, not supported yet |
+
+The Pro 7+ uses the same command ID (`0x2f`), but sends the mask as one byte
+followed by `0x0f` and expects a 1-byte reply instead of 4 bytes.
+
+The controller firmware of both models has not been examined, so thresholds and
+behaviour may differ from the Pro 6.
+
 ## Install
 
 ```bash
@@ -73,6 +88,31 @@ the same request from Linux:
 
 This was found by static analysis of the UEFI image in Microsoft's Surface
 Pro 6 driver package (`SurfacePro6_Win10_19044_23.093.28806.0.msi`).
+
+### What the controller does with it
+
+From static analysis of the Pro 6 controller firmware (version bytes
+`8b 30 01 f1`, the version the tested device reports). With the limit on:
+
+| Battery level | Behaviour |
+|---|---|
+| below 47 % | charges, until 51 % is reached |
+| 47 to 50 % | does not charge, unless a charge is already running |
+| 51 % and above | discharges |
+
+These thresholds are constants in the firmware, so the request cannot change
+them.
+
+The controller accepts only two bits in the mask and rejects all others:
+
+| Bit | Effect |
+|---|---|
+| `0x1` | 50 % battery limit |
+| `0x8` | in the code, lowers the charge voltage per cell and scales the capacity to match (probably "CTT") |
+
+Bit `0x8` was accepted on the test device, but the reported full capacity did
+not change (34570 mWh with and without it, about one minute each, while
+charging at around 50 %). An effect near a full charge has not been tested.
 
 The "user charge mode" commands of newer Surfaces (battery category `0x09` /
 `0x0a`, see [linux-surface/kernel#167](https://github.com/linux-surface/kernel/pull/167))
