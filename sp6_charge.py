@@ -6,11 +6,12 @@
 
 Controlled without sudo through sp6-limit and sp6-auto, via a socket that
 only root and the service's group may use. Commands: status, 50, 100,
-auto-on, auto-off. The chosen mode survives restarts. On stop, the UEFI
+100low (100 % with a lower charge voltage), auto-on, auto-off. The chosen mode survives restarts. On stop, the UEFI
 setting is applied again.
 
 The limit is switched with the request the UEFI (MsProtectionPolicyDxe) sends
-on every boot: SAM TC 0x01, CID 0x2f, u16 policy mask (bit 0 = battery limit).
+on every boot: SAM TC 0x01, CID 0x2f, u16 policy mask (bit 0 = battery limit,
+bit 3 = lower charge voltage).
 Above 50 % an active limit discharges the battery even on AC.
 """
 import ctypes as C
@@ -25,11 +26,13 @@ import time
 
 DEVICE = "/dev/surface/aggregator"
 SOCKET = "/run/sp6-charge/control"
-MODE_FILE = "/var/lib/sp6-charge/mode"       # "auto", "50" or "100"
+MODE_FILE = "/var/lib/sp6-charge/mode"       # "auto" or one of FIXED
 CAPACITY = "/sys/class/power_supply/BAT1/capacity"
 UEFI_VAR = ("/sys/firmware/efi/efivars/"
             "BatteryLimitEnable-41d9f172-a9e9-4f9f-81a9-133e2d5902d4")
 INTERVAL = 30                                # seconds
+LOW_VOLTAGE = 0x8                            # policy bit, see README
+FIXED = ("50", "100", "100low")
 
 
 class Request(C.Structure):                  # struct ssam_cdev_request
@@ -46,8 +49,8 @@ class Request(C.Structure):                  # struct ssam_cdev_request
 IOCTL_REQUEST = (3 << 30) | (C.sizeof(Request) << 16) | (0xA5 << 8) | 1
 
 
-def set_limit(fd, on):
-    payload = C.create_string_buffer(struct.pack("<H", on), 2)
+def set_limit(fd, mask):
+    payload = C.create_string_buffer(struct.pack("<H", mask), 2)
     reply = C.create_string_buffer(16)
     rq = Request(tc=0x01, tid=1, cid=0x2F, iid=0, flags=1,     # 1 = has response
                  p_data=C.addressof(payload), p_len=2,
@@ -81,7 +84,7 @@ class Charger:
             self.mode = read_text(MODE_FILE)
         except OSError:
             self.mode = "auto"
-        if self.mode not in ("auto", "50", "100"):
+        if self.mode not in ("auto", *FIXED):
             self.mode = "auto"
 
     def apply(self):
@@ -93,7 +96,7 @@ class Charger:
             self.on = True
         elif capacity <= self.low:
             self.on = False
-        set_limit(self.fd, self.on)
+        set_limit(self.fd, LOW_VOLTAGE if self.mode == "100low" else self.on)
         state = (self.mode, self.on)
         if state != self.logged:
             print(f"{capacity} %: {self.status(capacity)}", flush=True)
@@ -103,14 +106,18 @@ class Charger:
         if capacity is None:
             capacity = int(read_text(CAPACITY))
         auto = f"on ({self.low}-{self.high} %)" if self.mode == "auto" else "off"
-        return f"automatic {auto}, limit {'50' if self.on else '100'} %, battery {capacity} %"
+        limit = "50 %" if self.on else "100 %"
+        if self.mode == "100low":
+            limit += " (low voltage)"
+        return f"automatic {auto}, limit {limit}, battery {capacity} %"
 
     def command(self, word):
-        if word in ("50", "100", "auto-on", "auto-off"):
+        if word in (*FIXED, "auto-on", "auto-off"):
             if word == "auto-on":
                 self.mode = "auto"
             elif word == "auto-off":         # keep what is active right now
-                self.mode = "50" if self.on else "100"
+                if self.mode == "auto":
+                    self.mode = "50" if self.on else "100"
             else:
                 self.mode = word
             with open(MODE_FILE, "w") as f:

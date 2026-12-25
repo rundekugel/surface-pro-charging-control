@@ -1,8 +1,10 @@
 #!/bin/sh
-# sp6-limit [50|100|status]   (50 and 100 switch the automatic off)
-case "${1:-status}" in
+# sp6-limit [50|100 [low]|status]   (50 and 100 switch the automatic off)
+# 100 low: charge to full with a lower charge voltage
+case "${*:-status}" in
     50|100|status) cmd=${1:-status} ;;
-    *) echo "usage: sp6-limit [50|100|status]   (50 and 100 switch the automatic off)" >&2; exit 2 ;;
+    "100 low") cmd=100low ;;
+    *) echo "usage: sp6-limit [50|100 [low]|status]   (50 and 100 switch the automatic off)" >&2; exit 2 ;;
 esac
 exec /usr/bin/python3 -I -c '
 import socket, sys
